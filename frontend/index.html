@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>DeadlockWatch - Đồ thị chờ thời gian thực</title>
+  <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 20px; background: #0f172a; color: #f8fafc; }
+    .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; background: #2563eb; color: #fff; font-weight: 600; }
+    button.danger { background: #dc2626; }
+    button.safe { background: #16a34a; }
+    #network { height: 460px; border: 1px solid #334155; border-radius: 8px; background: #1e293b; }
+    #status { margin-top: 12px; padding: 12px; border-radius: 8px; background: #1e293b; }
+  </style>
+</head>
+<body>
+  <h2>DeadlockWatch — Giám sát & Phát hiện bế tắc</h2>  
+  <div class="bar">
+    <button onclick="loadScenario('two_way_transfer')">Chuyển khoản 2 chiều</button>
+    <button onclick="loadScenario('five_philosophers')">5 triết gia ăn tối</button>
+    <button onclick="loadScenario('three_cycle')">Chu trình 3 khóa</button>
+    <button class="safe" onclick="loadScenario('safe_chain')">Chuỗi an toàn</button>
+    <button class="danger" id="killBtn" style="display:none;" onclick="killVictim()">Hủy nạn nhân đề xuất</button>
+  </div>
+  <div id="network"></div>
+  <div id="status">Đang kết nối WebSocket...</div>
+
+  <script>
+    let victim = null;
+    const container = document.getElementById("network");
+    const nodesDS = new vis.DataSet([]);
+    const edgesDS = new vis.DataSet([]);
+    new vis.Network(container, { nodes: nodesDS, edges: edgesDS }, {
+      edges: { arrows: "to", font: { align: "middle", color: "#cbd5e1" } },
+      nodes: { shape: "circle", font: { color: "#ffffff" }, color: "#3b82f6" }
+    });
+
+    function render(data) {
+      const cycleSet = new Set(data.cycle || []);
+      victim = data.victim;
+
+      nodesDS.clear();
+      edgesDS.clear();
+
+      (data.nodes || []).forEach(n => {
+        const isVictim = n === victim;
+        nodesDS.add({
+          id: n,
+          label: `${n}\n(cost:${data.costs?.[n] ?? 1})`,
+          color: isVictim ? "#f59e0b" : (cycleSet.has(n) ? "#ef4444" : "#3b82f6")
+        });
+      });
+
+      (data.edges || []).forEach(e => {
+        edgesDS.add({
+          from: e.from,
+          to: e.to,
+          label: e.resource,
+          color: e.in_cycle ? "#ef4444" : "#94a3b8",
+          width: e.in_cycle ? 3 : 1
+        });
+      });
+
+      const statusEl = document.getElementById("status");
+      const killBtn = document.getElementById("killBtn");
+      if (data.cycle && data.cycle.length > 0) {
+        statusEl.innerHTML = `<b>PHÁT HIỆN BẾ TẮC!</b> Chu trình: <code>${data.cycle.join(" → ")}</code> | Nạn nhân đề xuất (chi phí nhỏ nhất): <b>${victim}</b>`;
+        killBtn.style.display = "inline-block";
+      } else {
+        statusEl.innerHTML = `<b>HỆ THỐNG AN TOÀN</b> — Không có chu trình bế tắc.`;
+        killBtn.style.display = "none";
+      }
+    }
+
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onmessage = (evt) => render(JSON.parse(evt.data));
+
+    async function loadScenario(name) {
+      await fetch(`/scenario/${name}`, { method: "POST" });
+    }
+    async function killVictim() {
+      if (victim) await fetch(`/kill/${victim}`, { method: "POST" });
+    }
+  </script>
+</body>
+</html>
