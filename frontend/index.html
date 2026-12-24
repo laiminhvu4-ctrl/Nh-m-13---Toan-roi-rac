@@ -1,88 +1,44 @@
 <!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <title>DeadlockWatch - Đồ thị chờ thời gian thực</title>
-  <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 20px; background: #0f172a; color: #f8fafc; }
-    .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-    button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; background: #2563eb; color: #fff; font-weight: 600; }
-    button.danger { background: #dc2626; }
-    button.safe { background: #16a34a; }
-    #network { height: 460px; border: 1px solid #334155; border-radius: 8px; background: #1e293b; }
-    #status { margin-top: 12px; padding: 12px; border-radius: 8px; background: #1e293b; }
-  </style>
-</head>
-<body>
-  <h2>DeadlockWatch — Giám sát & Phát hiện bế tắc</h2>  
-  <div class="bar">
-    <button onclick="loadScenario('two_way_transfer')">Chuyển khoản 2 chiều</button>
-    <button onclick="loadScenario('five_philosophers')">5 triết gia ăn tối</button>
-    <button onclick="loadScenario('three_cycle')">Chu trình 3 khóa</button>
-    <button class="safe" onclick="loadScenario('safe_chain')">Chuỗi an toàn</button>
-    <button class="danger" id="killBtn" style="display:none;" onclick="killVictim()">Hủy nạn nhân đề xuất</button>
-  </div>
-  <div id="network"></div>
-  <div id="status">Đang kết nối WebSocket...</div>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08111f"><title>DeadlockWatch | Hệ thống giám sát bế tắc</title>
+<script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
+:root{--bg:#08111f;--panel:#101d30;--panel2:#14243a;--line:#24364d;--text:#edf4ff;--muted:#91a4bd;--cyan:#42d6c5;--blue:#6699ff;--red:#ff657a;--amber:#ffbf69;--green:#56d69b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#183455 0,transparent 38%),var(--bg);color:var(--text);font-family:'Be Vietnam Pro',sans-serif;min-height:100vh}
+header{max-width:1200px;margin:auto;padding:30px 24px 18px;display:flex;justify-content:space-between;align-items:center;gap:18px}.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--cyan),var(--blue));display:grid;place-items:center;color:#071323;font-size:24px;font-weight:800}.brand h1{font:700 22px 'Space Grotesk';margin:0}.brand p{color:var(--muted);margin:3px 0 0;font-size:12px}.live{border:1px solid var(--line);border-radius:30px;padding:9px 13px;color:var(--muted);font-size:12px}.dot{display:inline-block;width:8px;height:8px;background:var(--amber);border-radius:50%;margin-right:7px}
+main{max-width:1200px;margin:auto;padding:12px 24px 50px}.hero{padding:24px 0 26px}.eyebrow{color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase}.hero h2{font:700 clamp(28px,4vw,43px) 'Space Grotesk';margin:9px 0}.hero p{color:var(--muted);max-width:700px;line-height:1.7;margin:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:5px 0 18px}.stat,.panel{background:linear-gradient(145deg,rgba(20,36,58,.96),rgba(13,26,43,.96));border:1px solid var(--line);border-radius:18px}.stat{padding:17px 19px}.stat span{font-size:12px;color:var(--muted)}.stat strong{display:block;font:700 28px 'Space Grotesk';margin-top:5px}.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(270px,.8fr);gap:16px}.panel{padding:19px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px}.panel h3{font:600 16px 'Space Grotesk';margin:0}.sub{font-size:11px;color:var(--muted)}#network{height:440px;border:1px solid var(--line);border-radius:13px;background:rgba(5,14,26,.55)}
+.scenarios{display:grid;grid-template-columns:1fr 1fr;gap:9px}.btn{border:1px solid #304761;background:#192c45;color:var(--text);border-radius:10px;padding:11px 12px;font:600 12px 'Be Vietnam Pro';cursor:pointer;transition:.2s;text-align:left}.btn:hover{border-color:var(--cyan);transform:translateY(-1px)}.btn.active{border-color:var(--cyan);background:#123c46}.btn small{display:block;color:var(--muted);font-weight:400;margin-top:4px}.btn.primary{background:var(--cyan);color:#061722;border:0;text-align:center}.btn.danger{background:#47202d;border-color:#743044;color:#ffdce2}.status{margin-top:14px;border-radius:12px;padding:14px;background:#0c1929;border:1px solid var(--line);line-height:1.65;font-size:13px}.status.safe{border-color:#28684f}.status.bad{border-color:#7a3544}.status strong{display:block;margin-bottom:3px}.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:13px;color:var(--muted);font-size:11px}.key{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.side{display:flex;flex-direction:column;gap:15px}.side .panel{height:max-content}.victim{font:700 23px 'Space Grotesk';color:var(--amber);margin:9px 0}.muted{color:var(--muted);font-size:12px;line-height:1.65}.steps{padding-left:18px;color:var(--muted);font-size:12px;line-height:1.9;margin:10px 0 0}.toolbox{margin-top:16px}.toolbox textarea{width:100%;min-height:110px;background:#091626;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px;resize:vertical;font:12px monospace}.result{white-space:pre-wrap;background:#091626;border:1px solid var(--line);padding:12px;border-radius:10px;color:#b9d5e8;font-size:12px;min-height:50px;margin-top:10px}footer{text-align:center;color:#627890;font-size:11px;padding:25px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.stats{gap:8px}.stat{padding:13px}.stat strong{font-size:23px}}@media(max-width:520px){header{padding:20px 16px}main{padding:8px 16px 35px}.live{display:none}.stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:span 2}.scenarios{grid-template-columns:1fr}#network{height:350px}}
+</style></head><body>
+<header><div class="brand"><div class="logo">◈</div><div><h1>DeadlockWatch</h1><p>HỆ THỐNG PHÂN TÍCH BẾ TẮC · NHÓM 13</p></div></div><div class="live" id="connection"><span class="dot"></span>Đang kết nối...</div></header>
+<main><section class="hero"><div class="eyebrow">Operating Systems · Project</div><h2>Phát hiện và xử lý <span style="color:var(--cyan)">Deadlock</span></h2><p>Mô phỏng đồ thị chờ, nhận diện chu trình bế tắc và đề xuất tiến trình cần hủy. Chọn một kịch bản bên dưới để bắt đầu quan sát.</p></section>
+<section class="stats"><div class="stat"><span>Tiến trình đang theo dõi</span><strong id="nodeCount">—</strong></div><div class="stat"><span>Quan hệ chờ (cạnh)</span><strong id="edgeCount">—</strong></div><div class="stat"><span>Trạng thái hệ thống</span><strong id="systemState" style="font-size:19px">Đang tải</strong></div></section>
+<div class="layout"><section class="panel"><div class="panel-head"><h3>01 / Đồ thị chờ tài nguyên</h3><span class="sub">WAIT-FOR GRAPH</span></div><div id="network"></div><div class="legend"><span><i class="key" style="background:var(--blue)"></i>Tiến trình</span><span><i class="key" style="background:var(--red)"></i>Thuộc chu trình</span><span><i class="key" style="background:var(--amber)"></i>Nạn nhân đề xuất</span><span>→ Hướng chờ</span></div><div class="status" id="status"><strong>Đang khởi tạo...</strong>Chờ dữ liệu từ máy chủ.</div></section>
+<aside class="side"><section class="panel"><div class="panel-head"><h3>02 / Kịch bản mô phỏng</h3><span class="sub">SCENARIOS</span></div><div class="scenarios">
+<button class="btn" onclick="loadScenario('two_way_transfer')">↔ Chuyển khoản 2 chiều<small>Hai giao dịch chờ lẫn nhau</small></button>
+<button class="btn" onclick="loadScenario('five_philosophers')">♟ 5 triết gia ăn tối<small>Chu trình 5 tiến trình</small></button>
+<button class="btn" onclick="loadScenario('three_cycle')">◎ Chu trình 3 khóa<small>Bế tắc với 3 tiến trình</small></button>
+<button class="btn" onclick="loadScenario('safe_chain')">✓ Chuỗi an toàn<small>Có chờ nhưng không tạo chu trình</small></button></div>
+<div style="height:1px;background:var(--line);margin:17px 0"></div><div class="panel-head"><h3>03 / Phục hồi hệ thống</h3></div><div class="muted">Hủy tiến trình có chi phí thấp nhất trong chu trình để phá vỡ bế tắc.</div><div class="victim" id="victim">Chưa có đề xuất</div><button class="btn danger" id="killBtn" style="width:100%" disabled onclick="killVictim()">Hủy tiến trình đề xuất</button></section>
+<section class="panel"><div class="panel-head"><h3>04 / Quy trình hoạt động</h3></div><ol class="steps"><li>Khởi tạo đồ thị chờ.</li><li>Duyệt DFS 3 màu để tìm chu trình.</li><li>Đánh dấu các cạnh thuộc chu trình.</li><li>Chọn nạn nhân theo chi phí hủy.</li><li>Loại bỏ tiến trình và cập nhật đồ thị.</li></ol></section></aside></div>
+<section class="panel toolbox"><div class="panel-head"><h3>05 / Phân tích thứ tự khóa (F4)</h3><span class="sub">PYTHON SOURCE ANALYZER</span></div><p class="muted">Dán đoạn mã Python sử dụng <code>with lock:</code> để tìm cặp khóa có thứ tự lấy khóa xung đột.</p><textarea id="sourceCode" spellcheck="false">with lock_A:
+    with lock_B:
+        print("Task A")
 
-  <script>
-    let victim = null;
-    const container = document.getElementById("network");
-    const nodesDS = new vis.DataSet([]);
-    const edgesDS = new vis.DataSet([]);
-    new vis.Network(container, { nodes: nodesDS, edges: edgesDS }, {
-      edges: { arrows: "to", font: { align: "middle", color: "#cbd5e1" } },
-      nodes: { shape: "circle", font: { color: "#ffffff" }, color: "#3b82f6" }
-    });
-
-    function render(data) {
-      const cycleSet = new Set(data.cycle || []);
-      victim = data.victim;
-
-      nodesDS.clear();
-      edgesDS.clear();
-
-      (data.nodes || []).forEach(n => {
-        const isVictim = n === victim;
-        nodesDS.add({
-          id: n,
-          label: `${n}\n(cost:${data.costs?.[n] ?? 1})`,
-          color: isVictim ? "#f59e0b" : (cycleSet.has(n) ? "#ef4444" : "#3b82f6")
-        });
-      });
-
-      (data.edges || []).forEach(e => {
-        edgesDS.add({
-          from: e.from,
-          to: e.to,
-          label: e.resource,
-          color: e.in_cycle ? "#ef4444" : "#94a3b8",
-          width: e.in_cycle ? 3 : 1
-        });
-      });
-
-      const statusEl = document.getElementById("status");
-      const killBtn = document.getElementById("killBtn");
-      if (data.cycle && data.cycle.length > 0) {
-        statusEl.innerHTML = `<b>PHÁT HIỆN BẾ TẮC!</b> Chu trình: <code>${data.cycle.join(" → ")}</code> | Nạn nhân đề xuất (chi phí nhỏ nhất): <b>${victim}</b>`;
-        killBtn.style.display = "inline-block";
-      } else {
-        statusEl.innerHTML = `<b>HỆ THỐNG AN TOÀN</b> — Không có chu trình bế tắc.`;
-        killBtn.style.display = "none";
-      }
-    }
-
-    const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${protocol}//${location.host}/ws`);
-    ws.onmessage = (evt) => render(JSON.parse(evt.data));
-
-    async function loadScenario(name) {
-      await fetch(`/scenario/${name}`, { method: "POST" });
-    }
-    async function killVictim() {
-      if (victim) await fetch(`/kill/${victim}`, { method: "POST" });
-    }
-  </script>
-</body>
-</html>
+with lock_B:
+    with lock_A:
+        print("Task B")</textarea><button class="btn primary" style="margin-top:10px" onclick="analyzeCode()">Phân tích mã nguồn</button><div class="result" id="analysisResult">Kết quả phân tích sẽ hiển thị tại đây.</div></section>
+</main><footer>DEADLOCKWATCH · ĐỒ ÁN TOÁN RỜI RẠC / HỆ ĐIỀU HÀNH · NHÓM 13</footer>
+<script>
+let victim=null,network=null,lastData=null;
+const nodes=new vis.DataSet([]),edges=new vis.DataSet([]);
+network=new vis.Network(document.getElementById('network'),{nodes,edges},{autoResize:true,physics:{stabilization:{iterations:100},barnesHut:{gravitationalConstant:-3500,springLength:145}},interaction:{hover:true,keyboard:true},nodes:{shape:'dot',size:23,font:{color:'#edf4ff',face:'Be Vietnam Pro',size:14},borderWidth:2},edges:{arrows:{to:{enabled:true,scaleFactor:.8}},font:{align:'middle',color:'#c5d5e8',size:11,strokeWidth:0},smooth:{type:'dynamic'},color:{color:'#71869f'}}});
+function render(d){lastData=d;victim=d.victim;const cyc=new Set(d.cycle||[]);nodes.clear();edges.clear();(d.nodes||[]).forEach(n=>nodes.add({id:n,label:n+'\n(cost: '+(d.costs?.[n]??1)+')',color:{background:n===victim?'#ffbf69':cyc.has(n)?'#ff657a':'#6699ff',border:n===victim?'#ffe0a6':'#d6e5ff'},font:{color:'#071323'}}));(d.edges||[]).forEach((e,i)=>edges.add({id:i,from:e.from,to:e.to,label:e.resource||'',color:{color:e.in_cycle?'#ff657a':'#71869f',highlight:'#42d6c5'},width:e.in_cycle?3:1.5}));document.getElementById('nodeCount').textContent=(d.nodes||[]).length;document.getElementById('edgeCount').textContent=(d.edges||[]).length;const bad=(d.cycle||[]).length>0,box=document.getElementById('status');box.className='status '+(bad?'bad':'safe');box.innerHTML=bad?'<strong>⚠ PHÁT HIỆN BẾ TẮC</strong>Chu trình: <b>'+d.cycle.join(' → ')+'</b><br>Đã đánh dấu các tiến trình và cạnh liên quan.':'<strong>✓ HỆ THỐNG AN TOÀN</strong>Không phát hiện chu trình chờ trong đồ thị hiện tại.';document.getElementById('systemState').textContent=bad?'BẾ TẮC':'AN TOÀN';document.getElementById('systemState').style.color=bad?'var(--red)':'var(--green)';document.getElementById('victim').textContent=bad?(victim||'Chưa xác định'):'Không cần xử lý';document.getElementById('killBtn').disabled=!bad||!victim;document.getElementById('killBtn').style.opacity=bad?'1':'.45';}
+async function request(url,options){const r=await fetch(url,options);const data=await r.json();if(!r.ok)throw new Error(data.detail||'Yêu cầu thất bại');return data}
+async function loadScenario(name){try{const d=await request('/scenario/'+name,{method:'POST'});render(d)}catch(e){showError(e)}}
+async function killVictim(){if(!victim)return;try{render(await request('/kill/'+encodeURIComponent(victim),{method:'POST'}))}catch(e){showError(e)}}
+async function analyzeCode(){const out=document.getElementById('analysisResult');out.textContent='Đang phân tích...';try{const d=await request('/analyze/locks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:document.getElementById('sourceCode').value})});out.textContent=d.conflicts.length?'Phát hiện thứ tự khóa xung đột:\n'+d.conflicts.map(x=>'• '+x[0]+' ↔ '+x[1]).join('\n'):'Không tìm thấy cặp khóa có thứ tự lấy khóa xung đột.'}catch(e){out.textContent='Lỗi: '+e.message}}
+function showError(e){document.getElementById('status').textContent='Không thể xử lý: '+e.message}
+const scheme=location.protocol==='https:'?'wss:':'ws:';let ws;function connect(){ws=new WebSocket(scheme+'//'+location.host+'/ws');ws.onopen=()=>{document.getElementById('connection').innerHTML='<span class="dot" style="background:var(--green)"></span>Đã kết nối máy chủ';};ws.onmessage=e=>{try{render(JSON.parse(e.data))}catch(_){}};ws.onclose=()=>{document.getElementById('connection').innerHTML='<span class="dot" style="background:var(--red)"></span>Mất kết nối · đang thử lại';setTimeout(connect,2500)};ws.onerror=()=>ws.close()}connect();loadScenario('three_cycle');
+</script></body></html>
